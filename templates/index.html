@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    /* Terminali İçin Özel Scrollbar Tasarımı */
+    #chat-response::-webkit-scrollbar {
+        width: 8px;
+    }
+    #chat-response::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 4px;
+    }
+    #chat-response::-webkit-scrollbar-thumb {
+        background: #198754;
+        border-radius: 4px;
+    }
+    #chat-response::-webkit-scrollbar-thumb:hover {
+        background: #146c43;
+    }
+</style>
+<div class="container d-flex flex-column align-items-center pt-5" style="min-height: 80vh;">
+    
+    <div style="width: 10px; height: 10px; background-color: #fff; border-radius: 50%; box-shadow: 0 0 20px 10px rgba(255, 255, 255, 0.5); margin-bottom: 40px;"></div>
+
+    <h1 class="display-3 mb-5" style="letter-spacing: 15px; font-weight: 200;">W E L C O M E</h1>
+
+    <div class="w-100 text-center" style="max-width: 800px; margin-top: 100px;">
+        {% if user.is_authenticated %}
+            <input type="text" id="chat-input" 
+       class="form-control text-white border-secondary rounded-pill py-3 px-4" 
+       placeholder="how can i help you, {{ user.first_name|default:user.username|lower }}?" 
+       style="background-color: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); border: 1px solid rgba(255, 255, 255, 0.3); text-align: left; font-family: Courier, monospace; box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);">
+            
+            <div id="chat-response" class="mt-4 text-success text-start p-4 rounded-3" 
+                 style="letter-spacing: 1px; max-height: 45vh; overflow-y: auto; background-color: rgba(0,0,0,0.7); border: 1px solid #333; display: none; font-family: Courier, monospace; font-size: 0.9rem;">
+            </div>
+            
+        {% else %}
+            <div id="chat-response" class="mt-4 text-success text-start p-4 rounded-3" 
+     style="letter-spacing: 1px; max-height: 45vh; overflow-y: auto; flex-shrink: 0; background-color: rgba(0,0,0,0.7); border: 1px solid #333; display: none; font-family: Courier, monospace; font-size: 0.9rem;">
+</div>
+        {% endif %}
+    </div>
+
+    <script>
+        const chatInput = document.getElementById('chat-input');
+        const responseArea = document.getElementById('chat-response');
+
+        if(chatInput) {
+            chatInput.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    const message = chatInput.value;
+                    if (message.trim() === "") return;
+
+                    // 1. Enter'a basılınca kutuyu görünür yap ve yükleniyor efekti ver
+                    responseArea.style.display = 'block';
+                    responseArea.innerHTML = "Processing request... <span class='spinner-border spinner-border-sm text-warning ms-2'></span>";
+                    responseArea.className = "mt-4 text-warning text-start p-4 rounded-3";
+                    responseArea.style.border = "1px solid #ffc107"; // Kutuyu sarı yap
+
+                    // 2. Arka plandaki API'ye (Yapay Zekaya) veriyi yolluyoruz
+                    fetch('/api/chat/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 'message': message })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+    // Markdown yıldızlarını HTML'e çeviren satır
+    let formattedReply = data.reply
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+    
+    responseArea.innerHTML = "<strong class='text-light'>[CYBERBOT_RESPONSE_TERMINAL]</strong><br><br>" + formattedReply;
+    responseArea.className = "mt-4 text-success text-start p-4 rounded-3";
+    responseArea.style.border = "1px solid #198754";
+    chatInput.value = "";
+})
+                    .catch(error => {
+                        responseArea.innerHTML = "<strong>[ERROR]</strong> Connection to Cyberbot mainframe failed!";
+                        responseArea.className = "mt-4 text-danger text-start p-4 rounded-3";
+                        responseArea.style.border = "1px solid #dc3545"; // Kutuyu kırmızı yap
+                    });
+                }
+            });
+        }
+    </script>
+
+</div>
+{% endblock content %}

@@ -1,0 +1,13 @@
+# Python önbellek dosyaları (Gereksiz ağırlık yapmasın)
+__pycache__/
+*.py[cod]
+
+# Sanal Ortam (Herkes kendi bilgisayarında oluşturmalı)
+venv/
+env/
+
+# Veritabanı (İçindeki test kullanıcıları ve şifreler gizli kalmalı)
+db.sqlite3
+
+# ÇOK ÖNEMLİ: Çevresel değişkenler ve API anahtarları
+.env
