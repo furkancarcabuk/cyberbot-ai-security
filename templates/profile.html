@@ -30,6 +30,27 @@
 
         <hr class="border-secondary my-4">
 
+        {% if recovery_error %}
+            <div class="alert alert-danger rounded-0 small p-2 mb-3 text-center" style="background-color: rgba(220, 53, 69, 0.1); border-color: #dc3545; color: #dc3545;">
+                {{ recovery_error }}
+            </div>
+        {% endif %}
+
+        <p class="text-secondary small mb-2" style="letter-spacing: 1px;">RECOVERY CODES</p>
+        <form method="post" action="{% url 'regenerate_recovery_codes' %}">
+            {% csrf_token %}
+            <div class="mb-2">
+                <input type="text" name="otp_code" class="form-control bg-transparent text-white border-secondary rounded-0 text-center"
+                       placeholder="2FA code" maxlength="6" required inputmode="numeric" pattern="[0-9]{6}"
+                       autocomplete="one-time-code" style="letter-spacing: 5px;">
+            </div>
+            <button type="submit" class="btn btn-outline-warning w-100 rounded-0 py-2" style="letter-spacing: 2px;">
+                REGENERATE CODES
+            </button>
+        </form>
+
+        <hr class="border-secondary my-4">
+
         {% if delete_error %}
             <div class="alert alert-danger rounded-0 small p-2 mb-3 text-center" style="background-color: rgba(220, 53, 69, 0.1); border-color: #dc3545; color: #dc3545;">
                 {{ delete_error }}

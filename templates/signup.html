@@ -4,7 +4,11 @@
 <div class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
     <div class="card bg-black border-secondary p-4 rounded-0" style="width: 100%; max-width: 400px; border-width: 2px;">
         <h2 class="text-center mb-4" style="letter-spacing: 5px; font-weight: 200;">S I G N U P</h2>
-        
+
+        {% if error %}
+            <div class="alert alert-danger p-2 small rounded-0 border-danger bg-transparent text-danger text-center">{{ error }}</div>
+        {% endif %}
+
         <form method="post">
             {% csrf_token %}
 

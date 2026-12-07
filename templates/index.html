@@ -42,45 +42,110 @@
         {% endif %}
     </div>
 
-    <script>
+    <script nonce="{{ request.csp_nonce }}">
         const chatInput = document.getElementById('chat-input');
         const responseArea = document.getElementById('chat-response');
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-        if(chatInput) {
-            chatInput.addEventListener('keypress', function (e) {
-                if (e.key === 'Enter') {
-                    const message = chatInput.value;
-                    if (message.trim() === "") return;
+        // Build the response with DOM nodes instead of innerHTML so model output
+        // (which can be influenced by prompt injection) is never interpreted as
+        // HTML. Only **bold** and newlines are rendered.
+        function appendFormatted(parent, text) {
+            const lines = String(text).split('\n');
+            lines.forEach((line, lineIndex) => {
+                if (lineIndex > 0) parent.appendChild(document.createElement('br'));
+                const parts = line.split(/(\*\*[^*]+\*\*)/g);
+                parts.forEach(part => {
+                    if (/^\*\*[^*]+\*\*$/.test(part)) {
+                        const strong = document.createElement('strong');
+                        strong.textContent = part.slice(2, -2);
+                        parent.appendChild(strong);
+                    } else if (part) {
+                        parent.appendChild(document.createTextNode(part));
+                    }
+                });
+            });
+        }
 
-                    // 1. Enter'a basılınca kutuyu görünür yap ve yükleniyor efekti ver
-                    responseArea.style.display = 'block';
-                    responseArea.innerHTML = "Processing request... <span class='spinner-border spinner-border-sm text-warning ms-2'></span>";
-                    responseArea.className = "mt-4 text-warning text-start p-4 rounded-3";
-                    responseArea.style.border = "1px solid #ffc107"; // Kutuyu sarı yap
+        function setTerminal(state, text) {
+            responseArea.replaceChildren();
 
-                    // 2. Arka plandaki API'ye (Yapay Zekaya) veriyi yolluyoruz
-                    fetch('/api/chat/', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ 'message': message })
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-    // Markdown yıldızlarını HTML'e çeviren satır
-    let formattedReply = data.reply
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\n/g, '<br>');
-    
-    responseArea.innerHTML = "<strong class='text-light'>[CYBERBOT_RESPONSE_TERMINAL]</strong><br><br>" + formattedReply;
-    responseArea.className = "mt-4 text-success text-start p-4 rounded-3";
-    responseArea.style.border = "1px solid #198754";
-    chatInput.value = "";
-})
-                    .catch(error => {
-                        responseArea.innerHTML = "<strong>[ERROR]</strong> Connection to Cyberbot mainframe failed!";
-                        responseArea.className = "mt-4 text-danger text-start p-4 rounded-3";
-                        responseArea.style.border = "1px solid #dc3545"; // Kutuyu kırmızı yap
-                    });
+            const title = document.createElement('strong');
+            title.textContent = state === 'error' ? '[ERROR]' : '[CYBERBOT_RESPONSE_TERMINAL]';
+            if (state !== 'error') title.className = 'text-light';
+            responseArea.appendChild(title);
+            responseArea.appendChild(document.createElement('br'));
+            responseArea.appendChild(document.createElement('br'));
+
+            if (state === 'loading') {
+                responseArea.appendChild(document.createTextNode('Processing request...'));
+                const spinner = document.createElement('span');
+                spinner.className = 'spinner-border spinner-border-sm text-warning ms-2';
+                responseArea.appendChild(spinner);
+            } else {
+                const body = document.createElement('div');
+                appendFormatted(body, text);
+                responseArea.appendChild(body);
+            }
+
+            const styles = {
+                loading: ['mt-4 text-warning text-start p-4 rounded-3', '#ffc107'],
+                success: ['mt-4 text-success text-start p-4 rounded-3', '#198754'],
+                error: ['mt-4 text-danger text-start p-4 rounded-3', '#dc3545'],
+            };
+            const [className, border] = styles[state];
+            responseArea.className = className;
+            responseArea.style.border = '1px solid ' + border;
+            responseArea.style.display = 'block';
+        }
+
+        async function sendMessage() {
+            const message = chatInput.value.trim();
+            if (!message || chatInput.disabled) return;
+
+            chatInput.disabled = true;
+            setTerminal('loading');
+
+            try {
+                const response = await fetch('/api/chat/', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken,
+                    },
+                    body: JSON.stringify({ message }),
+                });
+
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    data = {};
+                }
+
+                if (!response.ok) {
+                    throw new Error(data.reply || 'Request failed (' + response.status + ')');
+                }
+                if (typeof data.reply !== 'string') {
+                    throw new Error('Invalid response from server.');
+                }
+
+                setTerminal('success', data.reply);
+                chatInput.value = '';
+            } catch (error) {
+                setTerminal('error', error.message || 'Connection to Cyberbot mainframe failed!');
+            } finally {
+                chatInput.disabled = false;
+                chatInput.focus();
+            }
+        }
+
+        if (chatInput) {
+            chatInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    sendMessage();
                 }
             });
         }
